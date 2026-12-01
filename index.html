@@ -154,7 +154,7 @@ footer a { color: var(--accent); }
   <header>
     <span class="eyebrow">ICSI251 · CVE-2015-1538 · libStagefright</span>
     <h1>Stagefright overflow лаб</h1>
-    <p><code>count</code>, entry хэмжээ, <code>size_t</code>-ийн өргөнийг өөрчилж, <code>count * entry</code> хэзээ wrap хийж, хэт бага <code>malloc</code> heap дээр хөрш объектыг хэрхэн дарж бичихийг алхам алхмаар ажиглана. Логик нь <code>demo.c</code>-тэй ижил; terminal-ын гаралт серверийн бодит valgrind гүйлтийн форматыг давтана.</p>
+    <p><code>count</code>, entry хэмжээ, <code>size_t</code>-ийн өргөнийг өөрчилж, <code>count * entry</code> хэзээ wrap хийж, хэт бага <code>malloc</code>-ийн ард хэрхэн бичихийг алхам алхмаар ажиглана. «Хөрш объект дарах» горим нь ерөнхий жишээ (tx3g CVE-2015-3864 / stsc загвар): stts замд loop байрандаа <code>ntohl</code> хийдэг тул халдагчийн байт хил давдаггүй, зөвхөн crash. Логик нь <code>demo.c</code>-тэй ижил; terminal-ын гаралт серверийн бодит valgrind гүйлтийн форматыг давтана.</p>
   </header>
 
   <div class="grid">
@@ -162,7 +162,7 @@ footer a { color: var(--accent); }
       <section class="panel" aria-labelledby="h-in">
         <h2 id="h-in">Оролт</h2>
         <div class="field">
-          <label for="count">count <span class="hint">(MP4-ийн <code>stsc</code> атомоос уншсан entry-ийн тоо, <code>uint32_t</code>)</span></label>
+          <label for="count">count <span class="hint">(MP4-ийн <code>stts</code> атомоос уншсан entry-ийн тоо, <code>uint32_t</code>)</span></label>
           <input type="text" id="count" value="0x40000001" spellcheck="false" autocomplete="off">
           <input type="range" id="countSlider" min="0" max="1000" value="0" aria-label="count (лог шкал)">
           <span class="hint">Гулсуулагч нь 1-ээс 0xFFFFFFFF хүртэл лог шкалаар явна. Яг утгыг дээр бичнэ.</span>
@@ -239,7 +239,7 @@ footer a { color: var(--accent); }
         <dl class="readout" id="readout"></dl>
         <div class="verdict idle" id="verdict"></div>
         <p class="progress" id="progress"></p>
-        <p class="note">Хөрш объект ба түүний хаягууд нь жишээ. Жинхэнэ exploit heap grooming-оор buf-ын ард vtable pointer-тэй объект байрлуулдаг байв. Санах ой little-endian тул <code>vtable*</code>-ийн бага байт эхэнд байна.</p>
+        <p class="note">Хөрш объект ба түүний хаягууд нь жишээ (x86-64, 8 байтын pointer; жинхэнэ target 32-bit ARM). Халдагчийн байтаар vtable pointer дарах нь tx3g (CVE-2015-3864, Project Zero) алдаанд гарсан; stts зам зөвхөн crash. Санах ой little-endian тул <code>vtable*</code>-ийн бага байт эхэнд байна.</p>
       </section>
 
       <section aria-labelledby="h-term">
@@ -250,7 +250,7 @@ footer a { color: var(--accent); }
   </div>
 
   <footer>
-    <span>Эх код ба серверийн бодит гаралт: <a href="https://github.com/Apoca72/stagefright-demo">github.com/Apoca72/stagefright-demo</a> (<code>demo.c</code>, <code>run.sh</code>, <code>demo-output.txt</code>). Сервер: Debian 13, gcc 14.2.0, valgrind 3.24, <code>-std=c11 -O0 -g</code>.</span>
+    <span>Эх код ба серверийн бодит гаралт: <a href="https://github.com/Apoca72/stagefright-demo">github.com/Apoca72/stagefright-demo</a> (<code>demo.c</code>, <code>run.sh</code>, <code>demo-output.txt</code>). Сервер: Debian 13, gcc 14.2.0, valgrind 3.24, <code>-std=c11 -Wall -Wextra -g -O0</code>.</span>
     <span>С.Тэмүүлэн · Э.Хангарьд — ICSI251 нэмэлт даалгавар</span>
   </footer>
 </div>
@@ -445,7 +445,7 @@ footer a { color: var(--accent); }
     if (s.state === "running") return set("idle", s.firstBad === null ? "Одоогоор хил дотор бичиж байна." : "Хил давсан, бичилт үргэлжилж байна…");
     if (s.state === "done-ok") return set("ok", `${fmt(s.count)} entry бүгд buf дотор багтлаа. Хил давсангүй.`);
     if (s.state === "vg-stop") return set("bad", `valgrind entry ${s.firstBad}-ийн бичилтийг барьж процессыг зогсоолоо: <code>buf+${s.firstBadOff}</code> нь ${fmt(s.bytes)} байтын блокоос ${s.firstBadOff - Number(s.bytes)} байтын цаана.`);
-    if (s.state === "hijack") return set("bad", `Илрүүлэгчгүй үед бичилт хөрш объектыг бүхэлд нь дарлаа. <code>vtable*</code> = <code>0x4141414141414141</code>. Объектын virtual method дуудагдахад CPU энэ хаягаас function pointer уншиж үсэрнэ. Халдагч 'A'-ийн оронд өөрийн хаяг (ROP gadget) тавьбал mediaserver-ийн эрхээр код ажиллана.`);
+    if (s.state === "hijack") return set("bad", `Илрүүлэгчгүй үед бичилт хөрш объектыг бүхэлд нь дарлаа. <code>vtable*</code> = <code>0x4141414141414141</code>. Объектын virtual method дуудагдахад CPU энэ хаягаас function pointer уншиж үсэрнэ. Ерөнхий жишээ: tx3g (CVE-2015-3864)-д халдагч 'A'-ийн оронд өөрийн хаяг (ROP gadget) тавьж mediaserver-ийн эрхээр код ажиллуулсан. stts замд байт нь ntohl-ээр эргүүлсэн утгагүй утга тул процесс унана (DoS).`);
   }
 
   // ---------- terminal ----------

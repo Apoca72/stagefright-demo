@@ -3,11 +3,13 @@
 ICSI251 нэмэлт онооны даалгавар. Багийн демо (заавал, 2 хүн).
 С.Тэмүүлэн (22B1NUM6637) · Э.Хангарьд (22B1NUM4730)
 
+Интерактив хуудас: https://apoca72.github.io/stagefright-demo/ · симуляц: `stagefright-sim.html`
+
 ## Юу харуулж байна вэ
 
-`libStagefright` дэх `SampleTable::setSampleToChunkParams` MP4 файлаас
-entry-ийн тоог (`count`) уншаад `count * sizeof(entry)` байт буфер
-хуваарилдаг байв. 32 бит `size_t` дээр энэ үржвэр wrap хийснээр буфер хэт бага
+`libStagefright` дэх `SampleTable::setTimeToSampleParams` MP4-ийн `stts` атомаас
+entry-ийн тоог (`count`) уншаад `count * 2 * sizeof(uint32_t)` (= `count * 8`) байт
+буфер хуваарилдаг байв (AOSP android-5.1.0_r1, `SampleTable.cpp` мөр 337 `new[]`, мөр 346 `ntohl` loop). 32 бит `size_t` дээр энэ үржвэр wrap хийснээр буфер хэт бага
 хуваарилагдаж, дараа нь `count` удаа бичихэд **heap buffer overflow** үүснэ.
 
 `demo.c` нь энэ механизмыг хамгийн бага хэлбэрээр давтана:
@@ -16,7 +18,7 @@ entry-ийн тоог (`count`) уншаад `count * sizeof(entry)` байт б
 |---|---|
 | `count` (файлаас) | `0x40000001` (1 073 741 825) |
 | `entry` хэмжээ | 8 байт |
-| Хэрэгтэй (64 бит) | `0x2_00000008` = 8.5 ГБ |
+| Хэрэгтэй (64 бит) | `0x2_00000008` ≈ 8.6 ГБ (8 GiB) |
 | `bytes` (32 бит) | `0x00000008` = **8 байт** ← wrap |
 | `malloc(bytes)` | 8 байт хуваарилна |
 | Бичих давталт | `count` удаа → хил давна |
@@ -24,13 +26,25 @@ entry-ийн тоог (`count`) уншаад `count * sizeof(entry)` байт б
 64 бит host дээр 32 бит truncation-ийг давтахын тулд арифметикийг `uint32_t`-ээр
 тодорхой хийсэн (жинхэнэ код 32 бит Android дээр `size_t` ашигласан).
 
+Хялбаршуулалт: демо бичилтийг `0x41`-ээр хийдэг. Жинхэнэ stts loop нь буфер дээр
+байрандаа `ntohl` хийдэг тул утгыг халдагч сонгодоггүй — энэ зам зөвхөн crash.
+Халдагчийн байтаар объект дарах нь stsc (Android 4.0.4) ба tx3g (CVE-2015-3864) алдаанд.
+8 байтын буфер Android 4.x дээр гарна; 5.0+ дээр compiler-ийн `new[]` шалгалт үүнийг
+барьж процесс зогсоно (DoS).
+
 ## Ажиллуулах
 
-Курсын сервер дээр (Debian 13, gcc 14.2.0, valgrind 3.24):
+valgrind суусан ямар ч Linux x86-64 (WSL Ubuntu ч болно). Курсын сервер дээр
+(Debian 13, gcc 14.2.0, valgrind 3.24) шалгасан:
 
 ```
+git clone https://github.com/Apoca72/stagefright-demo && cd stagefright-demo
 bash run.sh
+# эсвэл серверт: scp demo.c run.sh <user>@<server>:~/sf/ && ssh <user>@<server> "cd ~/sf && bash run.sh"
 ```
+
+valgrind-гүйгээр `./demo` ажиллуулбал heap-ийг эвдэж `Segmentation fault`-аар унана
+(exit 139) — санаатай undefined behaviour (хил давсан бичилт).
 
 AddressSanitizer энэ сервер дээр ажиллахгүй: `ulimit -v` нь 4 ГБ-аар хатуу
 хязгаарлагдсан тул ASan-ийн shadow memory (~16 ТБ) reserve хийж чадахгүй. Иймд
@@ -64,4 +78,7 @@ entry 0-г offset 0-д бичлээ
 - `demo-output.txt` — серверээс авсан гүйлтийн бодит гаралт
 - `demo-overflow.mp4` — терминал гүйлтийн бичлэг, Windows Terminal загвар (зогсоох боломжтой video)
 - `demo-overflow.gif` — мөн GIF хувилбар
-- `overflow-chain.mp4` — халдлагын гинжин хэлхээний animation (MMS → RCE), алхам алхмаар
+- `overflow-chain.mp4` — халдлагын гинжин хэлхээний ерөнхий animation (MMS → RCE). Анхаар: stts зам өөрөө зөвхөн crash хийдэг; нийтлэгдсэн RCE нь stsc (Android 4.0.4) ба tx3g (CVE-2015-3864) алдаагаар хийгдсэн
+- `index.html` — интерактив тайлбар хуудас (GitHub Pages)
+- `stagefright-sim.html` — stts алхам алхмаар симуляц (4.x / 5.x, stts vs tx3g)
+- `stagefright-poster.png` — нэг хуудасны хураангуй

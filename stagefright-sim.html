@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stagefright симуляц</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<style>
+/* Layout: scrollytelling — зүүн талд наалттай "тайз", баруун талд гүйлгэхэд солигдох алхмууд */
+:root {
+  --bg: #eef2f7; --panel: #ffffff; --panel-2: #f3f6fa; --line: #cfd8e3;
+  --ink: #0f1b2d; --dim: #4a5b70; --faint: #5f6f83; --accent: #2457d6; --accent-soft: #e2eafc; --on-accent: #ffffff;
+  --ok: #157a4a; --ok-soft: #dcf2e6; --warn: #9c5d00; --warn-soft: #fbecd2; --bad: #b0261d; --bad-soft: #fbe1de; --on-bad: #ffffff;
+  --code-bg: #f7f9fc; --kw: #8a2cc2; --ty: #1f5fc9; --nu: #b4510f; --cm: #6b7c90;
+  --display: "Unbounded", "Segoe UI", system-ui, sans-serif;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+  --barH: 64px; --bw: 16px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d131b; --panel: #141c27; --panel-2: #1a2431; --line: #2a3747;
+  --ink: #e8eef5; --dim: #a5b3c4; --faint: #8b9bb0; --accent: #7aa7ff; --accent-soft: #1b2b47; --on-accent: #0d131b;
+  --ok: #4fd396; --ok-soft: #12301f; --warn: #f2b552; --warn-soft: #33270f; --bad: #ff6b60; --bad-soft: #3b1815; --on-bad: #1c0b0a;
+  --code-bg: #0f161f; --kw: #d39cf5; --ty: #8fb4ff; --nu: #ffab70; --cm: #75879c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d131b; --panel: #141c27; --panel-2: #1a2431; --line: #2a3747;
+  --ink: #e8eef5; --dim: #a5b3c4; --faint: #8b9bb0; --accent: #7aa7ff; --accent-soft: #1b2b47; --on-accent: #0d131b;
+  --ok: #4fd396; --ok-soft: #12301f; --warn: #f2b552; --warn-soft: #33270f; --bad: #ff6b60; --bad-soft: #3b1815; --on-bad: #1c0b0a;
+  --code-bg: #0f161f; --kw: #d39cf5; --ty: #8fb4ff; --nu: #ffab70; --cm: #75879c; color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { margin: 0 }
+body { background: var(--bg); color: var(--ink); font: 18px/1.5 var(--sans) }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg) }
+.wrap { max-width: 1720px; margin: 0 auto; padding-block: 16px 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+button, select { font: inherit; color: inherit; cursor: pointer }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, .card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+
+header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-bottom: 14px; border-bottom: 2px solid var(--ink) }
+.brand { font: 700 22px/1.2 var(--display) }
+.brand span { color: var(--bad) }
+.brand small { display: block; font: 500 14px/1.4 var(--sans); color: var(--dim); margin-top: 4px }
+.tabs { display: flex; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden }
+.tabs button { background: var(--panel); border: 0; padding: 10px 20px; font-weight: 600; color: var(--dim) }
+.tabs button + button { border-left: 2px solid var(--ink) }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg) }
+
+/* ---- Intro ---- */
+.intro { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 56px; align-items: center; padding: 48px 0 40px }
+.intro h1 { font: 700 clamp(36px, 5.2vw, 72px)/1.05 var(--display); margin: 0 0 18px; text-wrap: balance }
+.intro h1 em { font-style: normal; color: var(--accent) }
+.intro p { color: var(--dim); max-width: 44ch; margin: 0 0 30px; font-size: 21px }
+.send { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 6px; padding: 18px 32px; font: 700 20px/1 var(--sans) }
+.send:hover { filter: brightness(1.08) }
+.send:disabled { opacity: .5; cursor: default }
+
+/* ---- Phone ---- */
+.phone { width: 250px; height: 500px; border-radius: 36px; padding: 48px 11px 60px; position: relative; flex: none;
+  background: #262e3a; box-shadow: 0 24px 50px rgba(15,27,45,.25), inset 0 0 0 2px #5a6577 }
+.phone::before { content: ""; position: absolute; top: 23px; left: 50%; width: 56px; height: 6px; margin-left: -28px; border-radius: 4px; background: #0b0f14 }
+.phone::after { content: ""; position: absolute; bottom: 14px; left: 50%; width: 72px; height: 32px; margin-left: -36px; border-radius: 16px; box-shadow: inset 0 0 0 2px #5a6577 }
+.screen { height: 100%; border-radius: 6px; background: #142a40; position: relative; overflow: hidden;
+  display: flex; flex-direction: column; padding: 11px; gap: 7px; color: #e7eff8; transition: background .4s }
+.screen.dead { background: #2e110f }
+.sbar { display: flex; justify-content: space-between; font: 500 11px var(--mono); color: #b9c8da }
+.clock { font: 600 40px/1 var(--display); text-align: center; margin-top: 22px }
+.date { text-align: center; color: #a9bbd0; font-size: 13px }
+.notif { margin-top: 8px; font-size: 12px; text-align: center; color: #a9bbd0; border: 1px dashed rgba(255,255,255,.2); border-radius: 8px; padding: 6px }
+.notif.on { color: #fff; border-style: solid; border-color: rgba(255,255,255,.45) }
+.log { flex: 1 1 150px; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; font: 11.5px/1.5 var(--mono); color: #b9c8da; background: rgba(0,0,0,.4); border-radius: 6px; padding: 8px; overflow: hidden }
+.log div { white-space: pre-wrap; word-break: break-word; flex: none }
+.log .w { color: #ffcf7a } .log .r { color: #ff8a80 } .log .g { color: #7ee0a8 }
+.bubble { position: absolute; left: 50%; top: -80px; transform: translateX(-50%); background: #fff; color: #0f1b2d; border-radius: 12px; padding: 9px 14px;
+  font: 600 13px var(--sans); white-space: nowrap; opacity: 0; pointer-events: none; z-index: 2 }
+.bubble.fly { animation: fly .8s cubic-bezier(.3,.7,.3,1) forwards }
+@keyframes fly { 0% { opacity: 1; top: -90px } 80% { opacity: 1; top: 50% } 100% { opacity: 0; top: 53%; transform: translateX(-50%) scale(.6) } }
+
+/* ---- Sticky control bar ---- */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 0 }
+.bar label { font-weight: 600; color: var(--dim); font-size: 16px }
+.stepper { display: flex; gap: 4px }
+.stepper button { width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); font: 700 20px var(--mono) }
+.stepper input { width: 12.5ch; height: 40px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: 600 20px var(--mono); padding: 0 8px; text-align: center }
+.presets { height: 40px; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 0 8px; font: 500 15px var(--mono); max-width: 100% }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden }
+.seg button { border: 0; background: var(--panel); padding: 8px 12px; font: 600 15px var(--mono); color: var(--dim) }
+.seg button + button { border-left: 1px solid var(--line) }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
+.dots { display: flex; align-items: center; margin-left: auto }
+.dots button { width: 26px; height: 32px; border: 0; background: none; padding: 0; display: grid; place-items: center }
+.dots button::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--faint); transition: background .2s, border-color .2s }
+.dots button.done::before { background: var(--faint) }
+.dots button[aria-current="step"]::before { background: var(--ink); border-color: var(--ink); width: 12px; height: 12px }
+.dots button.skip::before { border-style: dashed }
+.msg { flex-basis: 100%; margin: 0; font-size: 14px; color: var(--warn) }
+.msg:empty { display: none }
+.progress { position: absolute; left: 0; bottom: -1px; height: 3px; background: var(--accent); transition: width .3s }
+
+/* ---- Scrolly ---- */
+.scrolly { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 430px); gap: 32px; align-items: start }
+.stage { position: sticky; top: calc(var(--barH) + env(safe-area-inset-top, 0px) + 14px); height: calc(100vh - var(--barH) - 28px);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; padding-block: 4px }
+.focus { min-width: 0; max-height: 100%; overflow: hidden auto; display: grid; gap: 12px; align-content: start; padding-top: 6px; container-type: inline-size }
+pre.code.compact span.l:not(.near) { display: none }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; animation: rise .35s ease both }
+@keyframes rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.panel h2 { font: 700 19px/1.3 var(--sans); margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; overflow-wrap: anywhere }
+.panel h2 small { font: 500 13px var(--mono); color: var(--faint) }
+
+pre.code { margin: 0; overflow-x: auto; font: 15px/1.6 var(--mono); background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 0; color: var(--ink) }
+pre.code span.l { display: block; padding-right: 14px; border-left: 4px solid transparent; white-space: pre; transition: background .25s, opacity .25s }
+pre.code span.l i { font-style: normal; color: var(--faint); display: inline-block; width: 3.4em; text-align: right; padding-right: .9em; user-select: none }
+pre.code span.l.hl { background: var(--accent-soft); border-left-color: var(--accent) }
+pre.code span.l.bad { background: var(--bad-soft); border-left-color: var(--bad) }
+pre.code span.l.gone { opacity: .4; text-decoration: line-through }
+.kw { color: var(--kw) } .ty { color: var(--ty) } .cm { color: var(--cm) } .nu { color: var(--nu) }
+.codenote { margin: 8px 0 0; font-size: 15px; color: var(--dim) }
+.codenote b, .codenote code { color: var(--ink) }
+.codenote code { font-family: var(--mono); font-size: .92em }
+
+.rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
+.row { padding: 8px 12px; border-radius: 6px; background: var(--panel-2); min-width: 0 }
+.row .k { display: block; color: var(--dim); font-size: 15px }
+.row .v { display: block; font: 600 24px/1.25 var(--mono); word-break: break-all }
+.row .d { display: block; font: 13px var(--mono); color: var(--faint) }
+.row.good .v { color: var(--ok) } .row.hot .v { color: var(--bad) }
+.reveal { border: 1px dashed var(--accent); background: var(--panel); color: var(--accent); border-radius: 6px; padding: 2px 10px; font: 600 16px var(--sans) }
+.verdict { margin-top: 10px; padding: 12px 14px; border-radius: 6px; font: 600 19px/1.35 var(--sans); display: flex; gap: 6px 14px; align-items: baseline; flex-wrap: wrap }
+.verdict.ok { background: var(--ok-soft); color: var(--ok) } .verdict.bad { background: var(--bad-soft); color: var(--bad) } .verdict.warn { background: var(--warn-soft); color: var(--warn) }
+.verdict .mono { font-size: 26px }
+
+.bits { overflow-x: auto; padding: 4px 0 2px; margin-top: 8px }
+.bitlab { font: 500 13px var(--mono); color: var(--dim); margin: 6px 0 4px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.bitlab .mini { padding: 2px 8px; font-size: 13px }
+.bitrow { display: flex; gap: 2px; align-items: flex-start; min-width: max-content }
+#bits2 { padding-bottom: 18px }
+.bit { display: flex; flex-direction: column; align-items: center; gap: 2px }
+.bit i { display: block; width: var(--bw); height: 26px; border-radius: 3px; background: var(--code-bg); border: 1px solid var(--line);
+  font: 600 13px/24px var(--mono); font-style: normal; text-align: center; color: var(--faint); transition: transform .5s ease-in, opacity .5s, background .25s, color .25s }
+.bit i.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent) }
+.bit i.cut { background: var(--bad-soft); color: var(--bad); border-color: var(--bad) }
+.bit i.drop { transform: translateY(16px) rotate(10deg); opacity: .55 }
+.bit i.nil { visibility: hidden }
+.bit small { font: 11px var(--mono); color: var(--faint); height: 13px }
+.bit.gap { margin-left: 4px }
+.wall { width: 4px; align-self: stretch; background: var(--bad); border-radius: 2px; margin: 0 6px; position: relative }
+#bits2 .wall span { position: absolute; bottom: -18px; left: 10px; font: 600 12px var(--mono); color: var(--bad); white-space: nowrap }
+@container (max-width: 760px) { .bits { --bw: 12px } .bit i { font-size: 11px } .wall { margin: 0 4px } }
+.nibbles { display: none; font: 600 20px var(--mono); margin-top: 10px }
+.nibbles .cut { color: var(--bad); text-decoration: line-through }
+
+.heap { overflow-x: auto; padding: 24px 0 4px }
+.mem { display: flex; min-width: 580px; height: 112px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; position: relative; background: var(--code-bg) }
+.blk { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 10px; border-right: 1px solid var(--line); font: 13px/1.3 var(--mono); color: var(--dim); min-width: 0 }
+.blk b { color: var(--ink); font: 600 14px var(--mono) }
+.b-prev { width: 72px; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(127,140,160,.12) 6px 12px) }
+.b-buf { width: 160px; background: var(--accent-soft); transition: width .4s }
+.b-buf.tiny { width: 108px }
+.b-buf.none { background: transparent; outline: 3px dashed var(--warn); outline-offset: -6px; color: var(--warn) }
+.b-buf.none b { color: var(--warn) }
+.b-obj { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 }
+.b-obj > div { padding: 8px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; gap: 2px; transition: background .3s }
+.b-obj > div:last-child { border-right: 0 }
+.b-obj .hdr { position: absolute; top: -24px; left: 0; font: 600 13px var(--mono); color: var(--ink); white-space: nowrap }
+.b-obj > div.hit { background: var(--bad-soft) } .b-obj > div.hit b, .b-obj > div.hit span { color: var(--bad) }
+.b-obj > div.atk { background: var(--warn-soft) } .b-obj > div.atk b, .b-obj > div.atk span { color: var(--warn) }
+.b-gap { width: 34px; text-align: center }
+.b-unm { width: 104px; background: repeating-linear-gradient(45deg, rgba(198,47,37,.08) 0 8px, rgba(198,47,37,.16) 8px 16px) }
+.b-unm.boom { background: var(--bad); color: var(--on-bad) } .b-unm.boom b { color: var(--on-bad) }
+.sweep { position: absolute; top: 0; bottom: 0; left: 0; width: 0; pointer-events: none; border-right: 3px solid var(--bad); background: rgba(198,47,37,.14); opacity: 0 }
+@media (min-width: 981px) and (max-width: 1400px) { .mem { min-width: 0 } .b-obj > div { padding: 6px 4px } .b-obj > div b, .b-obj > div span { font-size: 11px; letter-spacing: -.02em } }
+.heapfoot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 16px; margin-top: 8px }
+.heapcap { font-size: 16px; color: var(--dim); margin: 0; max-width: 80ch }
+.heapcap code { font-family: var(--mono); color: var(--ink); font-size: .92em }
+.replay { border: 1px solid var(--line); background: var(--panel-2); border-radius: 6px; padding: 6px 12px; font-size: 15px; font-weight: 600; white-space: nowrap }
+.state { font: 600 14px var(--mono) }
+.state.ok { color: var(--ok) } .state.bad { color: var(--bad) } .state.warn { color: var(--warn) }
+
+/* ---- Hijack ---- */
+.chain { list-style: none; margin: 12px 0 10px; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; font-size: 16px }
+.chain li { display: inline }
+.chain li + li::before { content: "→"; color: var(--faint); margin: 0 8px; font-family: var(--mono) }
+.chain code { font-family: var(--mono); font-size: .92em; color: var(--ink) }
+.chain li.end { font-weight: 700; color: var(--bad) }
+.chain li.end.atk { color: var(--warn) }
+.capsrc { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font: 13px/1.45 var(--mono); color: var(--faint) }
+
+/* ---- Steps ---- */
+.steps { padding: 18vh 0 42vh; display: grid; gap: 38vh }
+.card { border-top: 2px solid var(--line); padding: 12px 2px 4px; transition: border-color .3s, opacity .3s; opacity: .7; cursor: pointer }
+.card.on { opacity: 1; border-top-color: var(--ink) }
+.card.on.bad { border-top-color: var(--bad) }
+.card.skip { opacity: .45; border-top-style: dashed }
+.card .n { font: 500 14px var(--mono); color: var(--faint) }
+.card h3 { margin: 4px 0 8px; font: 700 23px/1.25 var(--sans); text-wrap: balance }
+.card p { margin: 0; color: var(--dim); font-size: 18px }
+.card .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font: 500 13.5px var(--mono); color: var(--faint) }
+.card .tag:empty, .card .ln:empty { display: none }
+
+.endrow { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 16px 0 40px; color: var(--dim); font-size: 15px; border-top: 1px solid var(--line) }
+.reset { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 8px 14px; font-weight: 600 }
+
+/* ---- Timeline ---- */
+.tl { max-width: 980px; padding: 32px 0 48px }
+.tl h1 { font: 700 clamp(26px, 3.4vw, 42px)/1.15 var(--display); margin: 0 0 24px; text-wrap: balance }
+.ev { display: grid; grid-template-columns: 8.5em 30px minmax(0, 1fr) }
+.ev .when { font: 600 17px/1.4 var(--mono); color: var(--accent); padding: 15px 4px 0 0; text-align: right }
+.ev .rail { position: relative } .ev .rail::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--line) }
+.ev .rail::after { content: ""; position: absolute; left: 50%; top: 21px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--panel); border: 3px solid var(--accent) }
+.ev.red .rail::after { border-color: var(--bad); background: var(--bad) } .ev.red .when { color: var(--bad) }
+.ev details { padding: 10px 0 10px 6px; border-bottom: 1px solid var(--line) }
+.ev summary { cursor: pointer; font-weight: 700; font-size: 20px; list-style: none; padding: 4px 0 }
+.ev summary::-webkit-details-marker { display: none }
+.ev summary::after { content: "  +"; color: var(--faint); font-family: var(--mono) }
+.ev details[open] summary::after { content: "  −" }
+.ev details p { margin: 6px 0 4px; color: var(--dim); max-width: 66ch }
+.ev .src { font: 14px var(--mono); color: var(--faint) }
+.tlnote { margin-top: 24px; padding: 14px 0 0; border-top: 2px solid var(--ink); color: var(--dim) }
+
+/* Projector: P товч */
+html.proj .wrap { zoom: 1.25 }
+html.proj .stage { height: calc(100vh / 1.25 - var(--barH) - 28px) }
+@media (max-width: 1400px) { html.proj .wrap { zoom: 1 } html.proj .stage { height: calc(100vh - var(--barH) - 28px) } }
+
+@media (max-height: 800px) and (min-width: 1401px) { html.proj .stage { height: calc(100vh / 1.25 - var(--barH) - 16px) } }
+@media (min-width: 1600px) { .scrolly { grid-template-columns: minmax(0, 1fr) minmax(360px, 540px); gap: 44px } }
+@media (max-height: 800px) and (min-width: 981px) {
+  .wrap { padding-top: 8px }
+  header.top { padding-bottom: 8px } .brand { font-size: 18px } .brand small { font-size: 13px; margin-top: 2px }
+  .tabs button { padding: 6px 14px }
+  .bar { padding: 6px 0; gap: 6px 12px }
+  .stepper button, .stepper input, .presets { height: 34px } .stepper button { width: 34px } .stepper input { font-size: 18px }
+  .seg button { padding: 5px 10px; font-size: 14px }
+  .stage { gap: 14px; top: calc(var(--barH) + 8px); height: calc(100vh - var(--barH) - 16px) }
+  .focus { gap: 8px; padding-top: 2px }
+  .panel { padding: 10px 12px } .panel h2 { font-size: 16px; margin-bottom: 6px }
+  pre.code { font-size: 13px; line-height: 1.45 }
+  .row { padding: 5px 10px } .row .k { font-size: 13px } .row .v { font-size: 19px } .row .d { font-size: 12px }
+  .verdict { margin-top: 6px; padding: 8px 12px; font-size: 16px } .verdict .mono { font-size: 20px }
+  .bit i { height: 22px; line-height: 20px }
+  .heap { padding-top: 22px } .mem { height: 92px } .heapcap { font-size: 14px } .codenote { font-size: 14px }
+  .chain { font-size: 14px; margin: 8px 0 6px }
+  .stage .phone { transform: scale(.8); margin: -50px -25px }
+  .card h3 { font-size: 20px } .card p { font-size: 16px }
+}
+@media (max-width: 1180px) { .stage .phone, #phoneSlotLab { display: none } .stage { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 980px) {
+  .intro { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding-top: 28px }
+  .intro p { margin-inline: auto }
+  .bar { position: static }
+  .scrolly { grid-template-columns: minmax(0, 1fr); gap: 0 }
+  .stage { top: 0; height: auto; max-height: 50vh; overflow-y: auto; background: var(--bg); z-index: 10; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
+  .focus { max-height: none }
+  .steps { padding: 30vh 0 30vh; gap: 30vh }
+  .dots { margin-left: 0 }
+}
+@media (max-width: 600px) {
+  body { font-size: 16px }
+  .bits { display: none } .nibbles { display: block }
+  .rows { grid-template-columns: minmax(0, 1fr) }
+  .mem { min-width: 0; flex-direction: column; height: auto }
+  .blk, .b-buf, .b-buf.tiny, .b-prev, .b-gap, .b-unm { width: auto; border-right: 0; border-bottom: 1px solid var(--line) }
+  .b-obj { grid-template-columns: minmax(0, 1fr); padding-top: 26px } .b-obj .hdr { top: 6px; left: 10px }
+  .b-obj > div { border-right: 0; border-top: 1px solid var(--line) }
+  .sweep { display: none } .phone { transform: scale(.8); margin: -50px 0 }
+  .ev { grid-template-columns: 6em 24px minmax(0, 1fr) }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand" title="Товч: PageDown / Space / → дараагийн алхам · PageUp / ← өмнөх · 1–9 алхам · Home / End · T tab · P projector">Stagefright · <span>CVE-2015-1538 #3</span><small>MP4 stts атомын integer overflow · ICSI251</small></div>
+    <nav class="tabs" role="tablist" aria-label="Харагдац">
+      <button role="tab" id="tab-sim" aria-selected="true" aria-controls="view-sim" tabindex="0">Симуляц</button>
+      <button role="tab" id="tab-tl" aria-selected="false" aria-controls="view-tl" tabindex="-1">Он дараалал</button>
+    </nav>
+  </header>
+  <p class="sr" id="live" aria-live="polite"></p>
+
+  <main id="view-sim" role="tabpanel" aria-labelledby="tab-sim">
+    <div id="introText" class="intro">
+      <div>
+        <h1>Нэг MMS, <em>нэг ч товч дарахгүй.</em></h1>
+        <p>Мэдэгдэл үүсэх явцад (auto-retrieve асаалттай үед) <span class="mono">mediaserver</span> хавсаргасан MP4 файлыг өөрөө задална. Файлын нэг 32 битийн тоо бүх зүйлийг эвддэг.</p>
+        <button class="send" id="send">▶ MMS илгээх</button>
+      </div>
+      <div id="phoneSlotIntro"></div>
+    </div>
+
+    <section id="lab" hidden>
+      <div class="bar" id="bar">
+        <label for="cInput">stts entry_count:</label>
+        <div class="stepper">
+          <button id="dec" aria-label="Нэгээр хасах">−</button>
+          <input type="text" id="cInput" spellcheck="false" autocomplete="off" aria-describedby="msg">
+          <button id="inc" aria-label="Нэгээр нэмэх">+</button>
+        </div>
+        <select class="presets" id="presets" aria-label="Жишээ утга">
+          <option value="" disabled>Жишээ утга…</option>
+          <option value="100">Хэвийн (100)</option>
+          <option value="0x1FFFFFFF">Хязгаар 0x1FFFFFFF</option>
+          <option value="0x20000000">Анхны халилт 0x20000000</option>
+          <option value="0x40000001">Жишээ халдлага 0x40000001</option>
+          <option value="0x80000000">count × 2 wrap 0x80000000</option>
+          <option value="0xFFFFFFFF">Дээд 0xFFFFFFFF</option>
+        </select>
+        <div class="seg" role="group" aria-label="Android хувилбар">
+          <button id="v4" aria-pressed="true">Android 4.x</button>
+          <button id="v5" aria-pressed="false">5.x (new[] шалгалт)</button>
+        </div>
+        <div class="dots" id="dots" role="group" aria-label="Алхам" title="Товч: 1–9 алхам · Home / End · T tab · P projector"></div>
+        <p class="msg" id="msg" role="status"></p>
+        <div class="progress" id="progress"></div>
+      </div>
+
+      <div class="scrolly">
+        <div class="stage" id="stage">
+          <div id="phoneSlotLab"></div>
+          <div class="focus" id="focus">
+            <section class="panel" id="pCode">
+              <h2>SampleTable::setTimeToSampleParams <small id="codeVer"></small></h2>
+              <pre class="code" id="code"></pre>
+              <p class="codenote" id="codeNote"></p>
+            </section>
+            <section class="panel" id="pMath">
+              <h2>Тооцоо (32-bit ARM, size_t = 32 бит)</h2>
+              <div class="rows">
+                <div class="row" id="rM"><span class="k">count × 8 (математик)</span><span class="v" id="vM"></span><span class="d" id="dM"></span></div>
+                <div class="row" id="rA"><span class="k">new[]-д очих байт (32 бит)</span><span class="v" id="vA"></span><span class="d" id="dA"></span></div>
+                <div class="row" id="rCap"><span class="k">Буферт багтах элемент</span><span class="v" id="vCap"></span><span class="d" id="dCap"></span></div>
+                <div class="row" id="rLoop"><span class="k">Loop давтах элемент</span><span class="v" id="vLoop"></span><span class="d" id="dLoop"></span></div>
+              </div>
+              <div class="bits" id="bitsBox">
+                <div class="bitlab">count · 32 бит</div>
+                <div class="bitrow" id="bits1"></div>
+                <div class="bitlab">count × 8 = count &lt;&lt; 3 · 35 бит <button class="replay mini" id="shiftBtn" aria-label="Шилжилтийг дахин тоглуулах">▶ &lt;&lt;3</button></div>
+                <div class="bitrow" id="bits2"></div>
+              </div>
+              <div class="nibbles" id="nibbles"></div>
+              <div class="verdict" id="verdict"></div>
+              <p class="codenote"><code>new uint32_t[n]</code> ≈ <code>malloc(n × 4)</code> (Drake: функцийн хувьд ижил). Энд n = count × 2 тул байт = count × 8.</p>
+            </section>
+            <section class="panel" id="pHeap">
+              <h2>Heap <span class="state" id="hState"></span></h2>
+              <div class="heap">
+                <div class="mem" id="mem">
+                  <div class="blk b-prev"><b>өмнөх</b>chunk</div>
+                  <div class="blk b-buf" id="buf"><b>mTimeToSample</b><span id="bufSz"></span></div>
+                  <div class="blk b-obj" id="obj">
+                    <span class="hdr">хөрш объект (жишээ): MPEG4DataSource</span>
+                    <div id="f0"><b>vtable*</b><span class="mono" id="vt"></span></div>
+                    <div id="f1"><b>mSource</b><span class="mono" id="f1v"></span></div>
+                    <div id="f2"><b>mCache</b><span class="mono" id="f2v"></span></div>
+                  </div>
+                  <div class="blk b-gap">…</div>
+                  <div class="blk b-unm" id="unm" title="map хийгдээгүй эсвэл бичих эрхгүй хуудас"></div>
+                  <div class="sweep" id="sweep"></div>
+                </div>
+              </div>
+              <div class="heapfoot">
+                <p class="heapcap" id="heapcap"></p>
+                <button class="replay" id="replay">▶ Дахин тоглуулах</button>
+              </div>
+            </section>
+            <section class="panel" id="pHijack">
+              <h2>vtable* хэнийх вэ?
+                <span class="seg" role="group" aria-label="Буферийн цаана бичигдэх байт">
+                  <button id="hjSwap" aria-pressed="true">stts: ntohl эргүүлэлт</button>
+                  <button id="hjAtk" aria-pressed="false">tx3g (3864): халдагчийн байт</button>
+                </span>
+              </h2>
+              <ol class="chain" id="chain"></ol>
+              <p class="heapcap" id="hjCap"></p>
+              <p class="capsrc">Жинхэнэ target 32-bit ARM: r0 stack pivot → libc ROP → RWX → shellcode (AttackLab rtarget-тэй ижил санаа)<br>Project Zero: CVE-2015-3864 (tx3g), browser-оор, Nexus 5 дээр 4096 оролдлогоос 15 амжилттай. Zimperium: stsc (#1), Android 4.0.4, media хэрэглэгчийн эрхтэй reverse shell.</p>
+            </section>
+          </div>
+        </div>
+
+        <div class="steps" id="steps"></div>
+      </div>
+
+      <div class="endrow">
+        <span>CVE-2015-1538 нь 4 алдаа: stsc (#1), ctts, stts (#3), stss. Энд stts-ийг харуулав. Санах ойн хаягууд жишээ утга.</span>
+        <button class="reset" id="reset">↺ Эхнээс нь</button>
+      </div>
+    </section>
+
+    <div class="phone" id="phone" aria-hidden="true">
+      <div class="bubble" id="bubble">📎 video.mp4 · MMS</div>
+      <div class="screen" id="screen">
+        <div class="sbar"><span>MMS</span><span>4G ▮▮▮</span></div>
+        <div class="clock">21:07</div>
+        <div class="date">2015.07.27, Даваа</div>
+        <div class="notif" id="notif">мэдэгдэл алга</div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </main>
+
+  <main id="view-tl" role="tabpanel" aria-labelledby="tab-tl" hidden>
+    <section class="tl">
+      <h1>2014–2016: буруу засвараас бэхжүүлэлт хүртэл</h1>
+      <div id="events"></div>
+      <p class="tlnote">Google-ийн 2015 оны аюулгүй байдлын тайлан: жинхэнэ хэрэглэгчийн төхөөрөмж дээр Stagefright-ийг ашигласан халдлага ажиглагдаагүй.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+const M32 = 0xFFFFFFFFn;
+const $ = id => document.getElementById(id);
+const S = { count: 0x40000001n, android: 4, step: 1, hj: 'swap', revealed: false };
+let timers = [];
+const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+let rafId = 0;
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(rafId); };
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ==== LOGIC (DOM-гүй) ==== */
+const hex = (v, w = 8) => '0x' + v.toString(16).toUpperCase().padStart(w, '0');
+const dec = v => v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function human(b) {
+  const n = Number(b);
+  if (n < 1024) return n + ' B';
+  const u = ['KiB', 'MiB', 'GiB']; let i = -1, x = n;
+  do { x /= 1024; i++ } while (x >= 1024 && i < 2);
+  return x.toFixed(x < 10 ? 2 : 1) + ' ' + u[i];
+}
+
+// 32-bit ARM: count*2 нь uint32, new[] (count*2)*4-ийг size_t-д бодно
+function calc(c, android) {
+  const math = c * 8n;
+  const E = (c * 2n) & M32;
+  const alloc = (E * 4n) & M32;
+  const cap = alloc / 4n;
+  const overflow = E > cap;
+  const huge = alloc >= (1n << 30n);
+  const gccStop = android === 5 && overflow;
+  const hugeStop = !gccStop && huge;
+  const truncated = math > M32;
+  return { math, E, alloc, cap, overflow, huge, gccStop, hugeStop, truncated, stop: gccStop || hugeStop,
+    eWrapped: c * 2n !== E, newArg: gccStop ? M32 : alloc };
+}
+
+const NSTEPS = 9;
+const GCC = 'Lollipop compiler-ийн new[] шалгалт (Drake: "GCC 5.0")';
+const DEFINED = ' Unsigned wrap нь C-д тодорхойлогдсон үйлдэл (mod 2³²), UB биш.';
+
+/* Алхам бүр: id, t гарчиг, p тайлбар, tag хичээлийн холбоос, lines кодын мөр, show — тайзны самбар, heap — heap-ийн шат */
+function steps(r) {
+  const v4 = S.android === 4, c = S.count;
+  const hide = S.step === 3 && !S.revealed;
+  const mulP = hide ? `${hex(c)} × 8 = ? Хариу 32 битэд багтах уу? Зүүн талд таамаглаад дар.` : (r.truncated
+      ? `${hex(c)} × 8 = ${hex(r.math, 9)}. 32-оос дээш бит таслагдаж ${hex(r.alloc)} (${human(r.alloc)}) үлдэнэ.${DEFINED}`
+      : `count × 8 = ${hex(r.math, 9)} нь 32 битэд багтана. new[]-д ${human(r.alloc)} очно.`)
+    + (r.gccStop ? ` Гэхдээ ${GCC} элементийн тоо × 4 халихыг илрүүлж, operator new-д SIZE_MAX дамжуулна.`
+      : r.hugeStop ? ' Энэ нь 32 битийн процесст хэт том.'
+      : r.truncated && r.eWrapped && !r.overflow ? ` count × 2 нь өөрөө wrap болж ${hex(r.E)} болсон тул loop ч мөн адил богиносно: буфер, loop хоёр таарна.` : '');
+  const L = [
+    { id: 'read', t: 'Файлаас тоо уншина', tag: 'Лекц 03 · CS:APP 2.1.3',
+      p: `mediaserver MP4-ийн stts атомаас entry_count = ${hex(c)}-ийг уншина. U32_AT файлын big-endian 4 байтыг тоо болгоно. Энэ тоог халдагч бичсэн, шалгалт алга.`, lines: [332], show: ['pCode'] },
+    v4
+      ? { id: 'check', t: '4.x: хэмжээний шалгалт огт байхгүй', tag: '', p: 'allocSize шалгалтыг 2014.07-д commit хийж Lollipop (5.0)-д оруулсан. Android 4.x-ийн кодонд эдгээр мөр байгаагүй тул шууд new[] руу орно.', lines: [333, 334, 335, 336], show: ['pCode'] }
+      : { id: 'check', t: '2014 оны шалгалт юу ч барихгүй', tag: 'Лекц 03 · CS:APP 2.3.4', p: `Үржих бүх operand 32 бит тул үржвэр эхлээд 32 битээр бодогдоно (${hex(r.alloc)}), дараа нь л uint64_t болно. SIZE_MAX-аас хэзээ ч их болохгүй.`, lines: [333, 334, 335, 336], show: ['pCode', 'pMath'] },
+    { id: 'mul', t: r.gccStop ? 'new[]: шалгалт халилтыг барина' : 'new[]: 32 битийн хана', tag: 'Лекц 02–03 · CS:APP 2.2.7, 2.3.4',
+      p: mulP, lines: [337], show: ['pCode', 'pMath'], bad: r.truncated || r.huge },
+    r.gccStop
+      ? { id: 'stopped', t: 'Процесс зогсоно (DoS)', tag: '', p: `${GCC} халилтыг илрүүлээд operator new-д SIZE_MAX дамжуулна. Хуваарилалт бүтэлгүйтэж процесс зогсоно (abort). Буфер үүсэхгүй, heap эвдрэхгүй; init mediaserver-ийг дахин эхлүүлнэ. DoS (denial of service): үйлчилгээ зогсох.`, lines: [337], show: ['pCode', 'pHeap'], heap: 'stopped', bad: true }
+      : r.hugeStop
+        ? { id: 'stopped', t: 'Хуваарилалт бүтэлгүйтнэ (DoS)', tag: '', p: `new[] ${human(r.alloc)} хүснэ. 32 битийн процессын хаягийн зай нийт 4 GiB тул ийм том чөлөөтэй блок олдохгүй. Амжилтгүй бол operator new процессыг зогсооно (abort). Heap эвдрэхгүй; энэ нь overflow-ийн exploit биш, DoS (denial of service).`, lines: [337], show: ['pCode', 'pHeap'], heap: 'stopped', bad: true }
+        : { id: 'readat', t: 'readAt: файлаас хуулах', tag: '', p: `size мөн 32 битээр бодогдож ${human(r.alloc)} гарна. readAt файлаас яг тэр хэмжээг хуулахыг оролдоно; дутуу уншвал (short read) ERROR_IO буцааж зогсоно. Хуулалт буферт багтана, энд халилт алга.`, lines: [339, 340, 341, 342, 343], show: ['pCode', 'pHeap'], heap: 'readat' },
+    { id: 'loop', t: 'Loop: багтаамж ↔ давталт', tag: 'Лекц 08 · CS:APP 3.8', p: r.overflow
+        ? `Буферт ${dec(r.cap)} элемент багтана, loop ${dec(r.E)} элемент дээр ntohl хийнэ. Алдаа яг энэ зөрүү.`
+        : `Буфер ${dec(r.cap)} элемент, loop ${dec(r.E)} элемент: таарч байна.` + (r.eWrapped ? ' count × 2 өөрөө wrap болсон тул хоёулаа адил таслагдсан.' : ''),
+      lines: [345, 346, 347], show: ['pCode', 'pMath'], bad: r.overflow },
+    { id: 'corrupt', t: 'Хөрш объект эвдэрнэ', tag: 'Лекц 03, 09 · CS:APP 2.1.3, 3.10.3', p: r.overflow
+        ? `ntohl (network-to-host long) нь big-endian 4 байтыг host-ийн дараалалд оруулна; little-endian ARM дээр байтуудыг урвуулна. Буферийн цаана байгаа объектын vtable* (virtual функцүүдийн хаягийн хүснэгт рүү заах pointer) утгагүй тоо болно. Файлаас ирсэн нь ердөө ${human(r.alloc)}; бусад байтыг loop зөвхөн эргүүлж байна.`
+        : 'Loop буферийн дотор үлдэх тул хөрш объект бүтэн.', lines: [346], show: ['pCode', 'pHeap'], heap: 'corrupt', bad: r.overflow },
+    { id: 'hijack', t: 'Хэрэв байтууд халдагчийнх байсан бол', tag: 'Лекц 09 · CS:APP 3.10.4', p: r.overflow
+        ? 'stts замд буферийн цаана ntohl-ээр эргүүлсэн утгагүй байт л гарна, stts өөрөө RCE өгөөгүй. Харин tx3g (CVE-2015-3864)-д халдагчийн өөрийн байт хил давж vtable*-ийг сонгосон хаяг руу заалгана. Дараагийн readAt() virtual дуудлага түүнийг дагаж богино ROP chain-д хүрч, код mediaserver-ийн эрхээр ажиллана: RCE (remote code execution, алсаас код ажиллуулах). Тайзан дээрх товчоор хоёр тохиолдлыг харьцуул.'
+        : 'Энэ count-д loop буферээс гарахгүй тул vtable* хөндөгдөхгүй. Халилттай утга (жишээ 0x40000001) сонгоод үз.',
+      lines: [], show: r.overflow ? ['pHeap', 'pHijack'] : ['pHeap'], heap: 'hijack', bad: r.overflow },
+    { id: 'crash', t: r.overflow ? 'mediaserver унана' : 'Энэ count-д унахгүй', tag: 'Лекц 11 · CS:APP 8.1', p: r.overflow
+        ? `${dec(r.E)} давталт × 4 байт = ${human(r.E * 4n)} нь 32 битийн хаягийн зай (4 GiB)-аас багагүй. Loop заавал процесст олгогдоогүй хаяг (map хийгдээгүй эсвэл бичих эрхгүй хуудас)-т хүрч SIGSEGV болно. mediaserver чимээгүй дахин эхэлнэ; мэдэгдлийг нуухад ажилладаг payload хэрэгтэй (Drake). Энэ замын үр дүн: DoS.`
+        : r.eWrapped ? 'Энэ функц OK буцаана, гэхдээ mTimeToSampleCount том хэвээр үлдэнэ: дараа нь buildSampleEntriesTable буферээс гадуур уншиж болно (SampleTable.cpp 507). «Аюулгүй» биш.' : 'Видео хэвийн тоглогдоно.', lines: [], show: ['pHeap'], heap: 'crash', bad: r.overflow },
+    { id: 'final', t: 'Өөрөө туршаад үз', tag: '', p: 'Дээд талын тоог өөрчил: 0x1FFFFFFF болон 0x20000000-ийг харьцуул, 0x80000000 дээр count × 2 өөрөө wrap болохыг хар, Android 5.x руу шилжүүлж new[] шалгалт юуг зогсоохыг хар.', lines: [], show: ['pMath', 'pHeap'], heap: 'final' },
+  ];
+  if (r.stop) L.slice(4, 8).forEach(s => {
+    s.p = (r.gccStop ? 'new[] шалгалт' : 'Бүтэлгүйтсэн new[]') + ' процессыг 4-р алхамд зогсоосон тул энэ алхам болохгүй.';
+    if (s.id === 'hijack' && r.gccStop) s.p += ' 5.x дээр stts алдаа DoS; 5.x дээрх RCE-г өөр алдаа CVE-2015-3864 (tx3g)-аар Project Zero үзүүлсэн.';
+    s.show = ['pHeap']; s.heap = 'stopped'; s.bad = false; s.lines = []; s.skip = true;
+  });
+  return L;
+}
+
+/* Утасны лог: зөвхөн stts замыг дуурайна */
+function phoneLines(r, step) {
+  const L = [['', 'MMS ирлээ · мэдэгдэл үүсэж байна'], ['', 'mediaserver: MPEG4Extractor'], ['w', `stts entry_count = ${hex(S.count)}`]];
+  if (step >= 3) L.push([r.truncated || r.huge ? 'r' : '', `new uint32_t[...] → ${step === 3 && !S.revealed ? '?' : r.gccStop ? 'SIZE_MAX' : human(r.alloc)}`]);
+  if (step >= 4 && r.stop) L.push(['r', r.gccStop ? 'new[]: халилт илэрлээ → abort()' : 'new[] бүтэлгүйтэв → abort()']);
+  if (step >= 4 && !r.stop) L.push(['', `readAt ${human(r.alloc)}`]);
+  if (step >= 5 && !r.stop) L.push([r.overflow ? 'r' : '', `for i < ${dec(r.E)}`]);
+  if (step >= 6 && r.overflow && !r.stop) L.push(['r', 'ntohl → хөрш санах ой эвдэрлээ']);
+  const dead = r.stop ? step >= 4 : (r.overflow && step >= 8);
+  if (dead) { L.push(['r', r.stop ? 'mediaserver зогслоо (DoS)' : 'SIGSEGV · mediaserver унав']); L.push(['g', 'init: mediaserver дахин эхэллээ']); }
+  if (!r.overflow && !r.stop && step >= 8) L.push([r.eWrapped ? 'w' : 'g', r.eWrapped ? 'stts OK · дараа нь OOB унших эрсдэл' : 'видео бэлэн']);
+  const shown = dead || (!r.overflow && !r.stop && step >= 8);
+  return { lines: L.slice(-8), dead, notif: shown ? '1 шинэ MMS' : 'мэдэгдэл хараахан алга' };
+}
+/* ==== /LOGIC ==== */
+
+const CODE = [
+  [332, '<span class="ty">mTimeToSampleCount</span> = U32_AT(&amp;header[<span class="nu">4</span>]);  <span class="cm">// файлаас</span>'],
+  [333, '<span class="ty">uint64_t</span> allocSize = mTimeToSampleCount * <span class="nu">2</span> * <span class="kw">sizeof</span>(<span class="ty">uint32_t</span>);'],
+  [334, '<span class="kw">if</span> (allocSize &gt; SIZE_MAX) {'],
+  [335, '    <span class="kw">return</span> ERROR_OUT_OF_RANGE;'],
+  [336, '}'],
+  [337, 'mTimeToSample = <span class="kw">new</span> <span class="ty">uint32_t</span>[mTimeToSampleCount * <span class="nu">2</span>];'],
+  [338, ''],
+  [339, '<span class="ty">size_t</span> size = <span class="kw">sizeof</span>(<span class="ty">uint32_t</span>) * mTimeToSampleCount * <span class="nu">2</span>;'],
+  [340, '<span class="kw">if</span> (mDataSource-&gt;readAt('],
+  [341, '            data_offset + <span class="nu">8</span>, mTimeToSample, size) &lt; (<span class="ty">ssize_t</span>)size) {'],
+  [342, '    <span class="kw">return</span> ERROR_IO;'],
+  [343, '}'],
+  [344, ''],
+  [345, '<span class="kw">for</span> (<span class="ty">uint32_t</span> i = <span class="nu">0</span>; i &lt; mTimeToSampleCount * <span class="nu">2</span>; ++i) {'],
+  [346, '    mTimeToSample[i] = ntohl(mTimeToSample[i]);'],
+  [347, '}'],
+];
+$('code').innerHTML = CODE.map(([n, t]) => `<span class="l" data-n="${n}"><i>${n}</i>${t || ' '}</span>`).join('');
+
+/* Хоёр мөр бит: дээр count (32), доор count × 8 (35) */
+const bitEls1 = [], bitEls2 = [];
+function buildBits(rowId, arr, withIdx) {
+  const row = $(rowId);
+  for (let b = 34; b >= 0; b--) {
+    if (b === 31) { const w = document.createElement('div'); w.className = 'wall'; if (withIdx) w.innerHTML = '<span>32 битийн хана</span>'; row.appendChild(w); }
+    const d = document.createElement('div');
+    d.className = 'bit' + (b % 4 === 3 && b !== 31 ? ' gap' : '');
+    d.innerHTML = `<i>0</i><small>${withIdx && b % 8 === 0 ? b : ''}</small>`;
+    row.appendChild(d); arr[b] = d.firstChild;
+  }
+}
+buildBits('bits1', bitEls1, false);
+buildBits('bits2', bitEls2, true);
+
+let bitTimers = [];
+const clearBitTimers = () => { bitTimers.forEach(clearTimeout); bitTimers = []; };
+function paintBits(r) {
+  clearBitTimers();
+  for (let b = 0; b <= 34; b++) {
+    const e1 = bitEls1[b], e2 = bitEls2[b];
+    if (b >= 32) { e1.textContent = ''; e1.className = 'nil'; }
+    else { const on = (S.count >> BigInt(b)) & 1n; e1.textContent = on ? '1' : '0'; e1.className = on ? 'on' : ''; }
+    const on2 = (r.math >> BigInt(b)) & 1n;
+    e2.style.transition = ''; e2.style.transform = ''; e2.style.opacity = '';
+    e2.textContent = on2 ? '1' : '0';
+    const masked = S.step === 3 && !S.revealed;
+    e2.className = on2 ? (b >= 32 && !masked ? 'cut drop' : 'on') : '';
+  }
+}
+// <<3: бит бүр 3 багана зүүн тийш гулсаж, 32-оос дээш гарсан 1-үүд улаан болж унана
+function animateShift() {
+  const r = calc(S.count, S.android);
+  paintBits(r);
+  if (reduced() || $('pMath').hidden) return;
+  const xs = bitEls2.map(el => el.parentNode.offsetLeft);
+  bitEls2.forEach((el, b) => {
+    el.style.transition = 'none';
+    if (el.classList.contains('cut')) el.className = 'on';
+    el.style.transform = `translateX(${b >= 3 ? xs[b - 3] - xs[b] : xs[0] - xs[b] - (3 - b) * 20}px)`;
+    if (b < 3) el.style.opacity = '0';
+  });
+  void $('bits2').offsetWidth;
+  bitEls2.forEach(el => { el.style.transition = 'transform .9s cubic-bezier(.4,0,.2,1), opacity .9s'; el.style.transform = ''; el.style.opacity = ''; });
+  const hot = bitEls2.filter((el, b) => b >= 32 && ((r.math >> BigInt(b)) & 1n));
+  bitTimers.push(setTimeout(() => { bitEls2.forEach(el => { el.style.transition = ''; }); hot.forEach(el => el.className = 'cut'); }, 950));
+  bitTimers.push(setTimeout(() => hot.forEach(el => el.classList.add('drop')), 1350));
+}
+
+/* Картууд нэг удаа үүснэ, текст нь render бүрт шинэчлэгдэнэ */
+$('steps').innerHTML = Array.from({ length: NSTEPS }, (_, i) =>
+  `<article class="card" data-step="${i + 1}" tabindex="0" role="button"><div class="n">Алхам ${i + 1} / ${NSTEPS}</div><h3></h3><p></p><div class="meta"><span class="ln"></span><span class="tag"></span></div></article>`).join('');
+const cards = [...document.querySelectorAll('.card')];
+$('dots').innerHTML = Array.from({ length: NSTEPS }, (_, i) => `<button data-step="${i + 1}" aria-label="Алхам ${i + 1}"></button>`).join('');
+const dots = [...$('dots').children];
+
+function setLog(lines) { $('log').innerHTML = lines.map(([c, t]) => `<div class="${c}">${t}</div>`).join(''); }
+function lineLabel(ls) {
+  if (!ls.length) return '';
+  const parts = []; let a = ls[0], b = ls[0];
+  for (const n of ls.slice(1)) { if (n === b + 1) b = n; else { parts.push(a === b ? a : a + '–' + b); a = b = n; } }
+  parts.push(a === b ? a : a + '–' + b);
+  return 'мөр ' + parts.join(', ');
+}
+
+let lastShow = '', prevHeap = '', forceAnim = false;
+function render(animateHeap = false) {
+  const r = calc(S.count, S.android), st = steps(r), cur = st[S.step - 1];
+
+  $('cInput').matches(':focus') || ($('cInput').value = hex(S.count));
+  const pre = [...$('presets').options].find(o => o.value && BigInt(o.value) === S.count);
+  $('presets').value = pre ? pre.value : '';
+  $('progress').style.width = (S.step / NSTEPS * 100) + '%';
+
+  cards.forEach((c, i) => {
+    const s = st[i];
+    c.querySelector('h3').textContent = s.t;
+    c.querySelector('p').textContent = s.p;
+    c.querySelector('.ln').textContent = s.show.includes('pCode') ? lineLabel(s.lines) : '';
+    c.querySelector('.tag').textContent = s.tag || '';
+    c.classList.toggle('on', i === S.step - 1);
+    c.classList.toggle('bad', !!s.bad);
+    c.classList.toggle('skip', !!s.skip);
+    c.setAttribute('aria-current', i === S.step - 1 ? 'step' : 'false');
+  });
+  dots.forEach((d, i) => {
+    d.classList.toggle('done', i < S.step - 1); d.classList.toggle('skip', !!st[i].skip);
+    i === S.step - 1 ? d.setAttribute('aria-current', 'step') : d.removeAttribute('aria-current');
+    d.title = `${i + 1}. ${st[i].t}`;
+  });
+
+  // тайз
+  const showKey = cur.show.join();
+  ['pCode', 'pMath', 'pHeap', 'pHijack'].forEach(id => { $(id).hidden = !cur.show.includes(id); });
+  if (showKey !== lastShow) { cur.show.forEach(id => { const p = $(id); p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; }); lastShow = showKey; }
+  const compact = cur.show.includes('pCode') && cur.show.length > 1;
+  $('code').classList.toggle('compact', compact);
+  $('codeNote').hidden = compact;
+
+  $('codeVer').textContent = S.android === 4 ? 'android-5.1.0_r1 · 4.x-д 333–336 байхгүй' : 'android-5.1.0_r1';
+  const near = new Set(); cur.lines.forEach(n => { near.add(n - 1); near.add(n); near.add(n + 1); });
+  document.querySelectorAll('#code .l').forEach(l => {
+    const n = +l.dataset.n; let c = 'l';
+    if (S.android === 4 && n >= 333 && n <= 336) c += ' gone';
+    if (cur.lines.includes(n)) c += cur.bad ? ' bad' : ' hl';
+    if (near.has(n)) c += ' near';
+    l.className = c;
+  });
+  $('codeNote').innerHTML = S.android === 4
+    ? '<b>4.x:</b> 333–336-р мөр (2014 оны шалгалт) байгаагүй. Аль ч хувилбарт 337, 339, 345-р мөрийн үржвэр 32 битээр бодогдоно.'
+    : `<b>5.x:</b> 333-р мөрийн шалгалт байгаа ч 32 битийн үржвэрийг шалгадаг тул хэзээ ч ажиллахгүй. 337-р мөрөнд зөвхөн ${GCC} зогсооно.`;
+
+  $('vM').textContent = hex(r.math, 9); $('dM').textContent = dec(r.math) + (r.truncated ? ' · ≥ 2³²' : '');
+  $('rM').className = 'row' + (r.truncated ? ' hot' : '');
+  if (S.step === 3 && !S.revealed) {
+    $('vA').innerHTML = '<button class="reveal" id="revealBtn">? таамаглаад дар</button>';
+    $('dA').textContent = 'дээд 32-оос дээш бит юу болох вэ?';
+    $('revealBtn').onclick = () => { S.revealed = true; render(false); animateShift(); };
+  } else if (r.gccStop) {
+    $('vA').textContent = 'SIZE_MAX'; $('dA').textContent = `${hex(M32)} · new[] шалгалт → abort`;
+  } else {
+    $('vA').textContent = hex(r.alloc);
+    $('dA').textContent = human(r.alloc) + (r.hugeStop ? ' · хуваарилж чадахгүй → abort' : r.alloc === 0n ? ' · malloc хамгийн жижиг chunk өгнө' : '');
+  }
+  $('rA').className = 'row ' + (S.step === 3 && !S.revealed ? '' : (r.truncated || r.huge ? 'hot' : 'good'));
+  if (r.stop) {
+    $('vCap').textContent = '—'; $('dCap').textContent = 'буфер үүсэхгүй';
+    $('vLoop').textContent = '—'; $('dLoop').textContent = 'loop-д хүрэхгүй';
+    $('rCap').className = 'row'; $('rLoop').className = 'row';
+  } else {
+    $('vCap').textContent = dec(r.cap); $('dCap').textContent = 'байт ÷ 4';
+    $('vLoop').textContent = dec(r.E); $('dLoop').textContent = r.eWrapped ? `count × 2 (өөрөө ч wrap: ${hex(S.count * 2n, 9)} → ${hex(r.E)})` : 'count × 2';
+    $('rLoop').className = 'row ' + (r.overflow ? 'hot' : 'good');
+    $('rCap').className = 'row ' + (r.overflow ? 'hot' : '');
+  }
+  const vd = $('verdict');
+  if (r.gccStop) { vd.className = 'verdict warn'; vd.textContent = 'new[] шалгалт халилтыг барьсан → abort (DoS). Буфер үүсэхгүй.'; }
+  else if (r.hugeStop) { vd.className = 'verdict warn'; vd.textContent = `${human(r.alloc)} хуваарилж чадахгүй → abort (DoS)`; }
+  else if (r.overflow) { vd.className = 'verdict bad'; vd.innerHTML = `<span class="mono">${dec(r.cap)} ≪ ${dec(r.E)}</span><span>буфер багтаамж ≪ loop давталт</span>`; }
+  else if (r.truncated) { vd.className = 'verdict warn'; vd.textContent = `Бит таслагдсан ч count × 2 өөрөө wrap болсон: энэ функцэд багтаамж = давталт = ${dec(r.E)}. Дараа нь OOB унших эрсдэлтэй.`; }
+  else { vd.className = 'verdict ok'; vd.textContent = 'Багтаамж = давталт: хилээс гарахгүй'; }
+  if (S.step === 3 && !S.revealed && !r.stop) {
+    $('vCap').textContent = '?'; $('dCap').textContent = 'таамагласны дараа';
+    vd.className = 'verdict'; vd.textContent = 'Хариугаа таамаглаад дээрх товчийг дар.';
+  }
+  paintBits(r);
+  const h9 = r.math.toString(16).toUpperCase().padStart(9, '0');
+  $('nibbles').innerHTML = `0x<span class="cut">${h9[0]}</span>${h9.slice(1)} → ${hex(r.alloc)}`;
+
+  const hs = cur.heap || '';
+  renderHeap(r, hs, animateHeap, prevHeap, forceAnim);
+  prevHeap = hs;
+  renderHijack(r);
+  const ph = phoneLines(r, S.step);
+  setLog(ph.lines);
+  $('screen').classList.toggle('dead', ph.dead);
+  $('notif').textContent = ph.notif; $('notif').classList.toggle('on', ph.notif !== 'мэдэгдэл хараахан алга');
+  return cur;
+}
+
+const ATK = ['0xf7500000', '0x32323232', '0x32323232'];
+function setFields(mode) {
+  const v = mode === 'atk' ? ATK : mode === 'swap' ? ['0xa0c2f1b6', '0x108ea0b4', '0x00100000'] : ['0xb6f1c2a0', '0xb4a08e10', '0x00001000'];
+  ['vt', 'f1v', 'f2v'].forEach((id, i) => { $(id).textContent = v[i]; });
+  ['f0', 'f1', 'f2'].forEach(f => { $(f).classList.toggle('hit', mode === 'swap'); $(f).classList.toggle('atk', mode === 'atk'); });
+}
+function setUnm(boom) {
+  $('unm').classList.toggle('boom', boom);
+  $('unm').innerHTML = boom ? '<b>SIGSEGV</b><span>mediaserver унав</span>' : '<b>олгогдоогүй</b><span>хуудас</span>';
+}
+function setState(text, cls) { $('hState').textContent = text; $('hState').className = 'state ' + cls; }
+
+/* stage: readat, corrupt, hijack, crash, final, stopped */
+function renderHeap(r, stage, animate, prev, force) {
+  clearTimers();
+  const buf = $('buf'), sw = $('sweep');
+  sw.style.transition = 'none'; sw.style.opacity = '0'; sw.style.width = '0';
+  setFields(null); setUnm(false); buf.className = 'blk b-buf'; $('replay').hidden = true;
+
+  if (r.stop) {
+    buf.classList.add('none'); $('bufSz').textContent = r.gccStop ? 'new[] → abort()' : human(r.alloc) + ' → abort()';
+    setState('DoS', 'warn');
+    $('heapcap').innerHTML = r.gccStop
+      ? `${GCC.replace('new[]', '<code>new[]</code>')} ${hex(r.E)} × 4 халисныг илрүүлж, operator new-д SIZE_MAX өгнө → хуваарилалт бүтэлгүйтэж процесс зогсоно. Буфер үүсэхгүй, хөрш объект бүтэн.`
+      : `<code>new[]</code> ${human(r.alloc)} хүсэв. 32 битийн процесст ийм блок олдохгүй тул хуваарилалт бүтэлгүйтэж процесс зогсоно. Heap эвдрэхгүй.`;
+    return;
+  }
+  if (!r.overflow) {
+    $('bufSz').textContent = human(r.alloc);
+    setState('бүтэн', 'ok');
+    $('heapcap').innerHTML = `new[] ${human(r.alloc)} авч, loop яг ${dec(r.E)} элемент давтана. Хэмжээ таарч байгаа тул хилээс гарахгүй.`;
+    return;
+  }
+  buf.classList.add('tiny'); $('bufSz').textContent = human(r.alloc);
+  const broken = ['corrupt', 'hijack', 'crash', 'final'].includes(stage);
+  setState(broken ? (stage === 'hijack' && S.hj === 'atk' ? 'халдагчийн удирдлагад' : 'эвдэрсэн') : 'одоогоор бүтэн', broken ? 'bad' : 'warn');
+  const caps = {
+    readat: `<code>readAt</code> ${human(r.alloc)} хуулна, буферт багтана. Одоогоор юу ч эвдрээгүй.`,
+    corrupt: `Loop ${hex(r.E)} удаа <code>ntohl</code> хийж буферийн цаана байгаа байтуудын дарааллыг эргүүлнэ: <code>0xb6f1c2a0 → 0xa0c2f1b6</code>.`,
+    hijack: S.hj === 'atk'
+      ? `Таамаг (tx3g 3864): хил давсан байт халдагчийнх тул <code>vtable*</code> = <code>${ATK[0]}</code>, халдагчийн spray хийсэн хуудас.`
+      : `stts: <code>vtable*</code> = <code>0xa0c2f1b6</code>. Хэн ч сонгоогүй, зүгээр эргүүлсэн байт.`,
+    crash: 'Loop замдаа процесст олгогдоогүй хуудсанд хүрч SIGSEGV. CERT энэ (stts) алдааг "Remote Code Execution" гэж жагсаасан ч энэ замд loop заавал унадаг. Zimperium-ийн нийтэлсэн RCE нь өөр алдаа stsc (#1), Android 4.0.4; Project Zero-гийнх tx3g 3864 (5.x).',
+  };
+  $('heapcap').innerHTML = stage === 'final' ? caps.corrupt + ' ' + caps.crash : (caps[stage] || caps.readat);
+  if (!broken) return;
+  const boom = stage === 'crash' || stage === 'final';
+  const startX = buf.offsetLeft, objEnd = $('unm').offsetLeft - startX, full = $('mem').scrollWidth - startX;
+  const stopAt = boom ? full : objEnd;
+  sw.style.left = startX + 'px';
+  if (stage === 'hijack') { setFields(S.hj); sw.style.width = objEnd + 'px'; sw.style.opacity = '1'; return; }
+  $('replay').hidden = false;
+  if (!animate || reduced() || (stage === 'final' && !force)) {
+    setFields('swap'); setUnm(boom); sw.style.width = stopAt + 'px'; sw.style.opacity = '1'; return;
+  }
+  if (boom && (prev === 'corrupt' || prev === 'hijack') && !force) {
+    // эвдрэл хэвээр, зөвхөн үлдсэн замыг тоглуулна
+    setFields('swap'); sw.style.width = objEnd + 'px'; sw.style.opacity = '1';
+    void sw.offsetWidth;
+    sw.style.transition = 'width 1200ms linear'; sw.style.width = full + 'px';
+    later(1200, () => setUnm(true));
+    return;
+  }
+  const dur = boom ? 3200 : 2600;
+  rafId = requestAnimationFrame(() => { sw.style.opacity = '1'; sw.style.transition = `width ${dur}ms linear`; sw.style.width = stopAt + 'px'; });
+  const at = el => Math.round(dur * (el.offsetLeft + $('obj').offsetLeft - startX + 30) / stopAt);
+  const SW = ['0xa0c2f1b6', '0x108ea0b4', '0x00100000'];
+  ['f0', 'f1', 'f2'].forEach((f, i) => later(at($(f)), () => { $(f).classList.add('hit'); $(['vt', 'f1v', 'f2v'][i]).textContent = SW[i]; }));
+  if (boom) later(dur, () => setUnm(true));
+}
+
+function renderHijack(r) {
+  const atk = S.hj === 'atk';
+  $('hjSwap').setAttribute('aria-pressed', !atk); $('hjAtk').setAttribute('aria-pressed', atk);
+  $('chain').innerHTML = (atk
+    ? [`<code>vtable*</code> ← <code>${ATK[0]}</code> (халдагчийн сонгосон, урьдчилан таамаглаж болох mmap хаяг)`,
+       'тэнд хуурамч vtable хүснэгт',
+       '<code>readAt()</code> virtual дуудлага хүснэгтээс хаяг ачаална',
+       'r0 → stack pivot',
+       'богино ROP: RWX санах ой + shellcode',
+       '<span>mediaserver-ийн эрхээр код (RCE)</span>']
+    : ['<code>vtable*</code> = <code>0xa0c2f1b6</code> (ntohl эргүүлсэн, хэн ч сонгоогүй)',
+       'хүснэгт гэж уншвал утгагүй хаяг',
+       '<span>SIGSEGV → DoS</span>']
+  ).map((t, i, a) => `<li${i === a.length - 1 ? ` class="end${atk ? ' atk' : ''}"` : ''}>${t}</li>`).join('');
+  $('hjCap').innerHTML = atk
+    ? 'tx3g-д хуулалт хил давсны дараа <code>mDataSource-&gt;readAt()</code> дуудагдаж, эвдэрсэн vtable-ээр дамжина (Project Zero). Heap нь NX тул шинэ код шууд ажиллахгүй: ROP gadget-ууд эхлээд RWX санах ой бэлдэнэ. Мөн AttackLab rtarget-ийн санаа.'
+    : 'stts-д <code>readAt</code> (340) loop (345)-оос өмнө ажилладаг, loop заавал унадаг. Энэ замд эвдэрсэн vtable*-ийг дуудах readAt үлдэхгүй. stts өөрөө RCE өгөөгүй.';
+}
+
+/* Гүйлгэлт: идэвхтэй зурвасыг давсан карт алхам болно. Програмаар гүйлгэж байх үед observer-ийг үл тооно */
+let programmatic = false, progTimer = 0;
+function setStep(n, animate = true) {
+  n = Math.min(NSTEPS, Math.max(1, n));
+  if (n === S.step) return;
+  const was = S.step;
+  S.step = n; const cur = render(animate);
+  $('live').textContent = `Алхам ${n} / ${NSTEPS}: ${cur.t}`;
+  if (animate && n === 3 && was !== 3 && S.revealed) animateShift();
+}
+let io;
+function makeObserver() {
+  io && io.disconnect();
+  const narrow = matchMedia('(max-width: 980px)').matches;
+  io = new IntersectionObserver(entries => {
+    if (programmatic) return;
+    entries.forEach(e => { if (e.isIntersecting) setStep(+e.target.dataset.step); });
+  }, { rootMargin: narrow ? '-74% 0px -20% 0px' : '-48% 0px -48% 0px' });
+  cards.forEach(c => io.observe(c));
+}
+makeObserver();
+matchMedia('(max-width: 980px)').addEventListener('change', makeObserver);
+cards.forEach(c => {
+  c.addEventListener('click', () => scrollToStep(+c.dataset.step));
+  c.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); scrollToStep(+c.dataset.step); } });
+});
+dots.forEach(d => d.addEventListener('click', () => scrollToStep(+d.dataset.step)));
+function endProgrammatic() { programmatic = false; clearTimeout(progTimer); }
+addEventListener('scrollend', endProgrammatic);
+function scrollToStep(n) {
+  n = Math.min(NSTEPS, Math.max(1, n));
+  const c = cards[n - 1], r = c.getBoundingClientRect();
+  const narrow = matchMedia('(max-width: 980px)').matches;
+  const anchor = narrow ? innerHeight * 0.77 : innerHeight / 2;
+  programmatic = true; clearTimeout(progTimer); progTimer = setTimeout(endProgrammatic, 900);
+  window.scrollTo({ top: scrollY + r.top + r.height / 2 - anchor, behavior: reduced() ? 'auto' : 'smooth' });
+  setStep(n);
+}
+
+function setCount(v) {
+  $('msg').textContent = '';
+  if (v < 0n) { v = 0n; $('msg').textContent = 'entry_count нь uint32: 0-ээс бага байж болохгүй.'; }
+  if (v > M32) { v = M32; $('msg').textContent = 'entry_count нь 32 бит: 0xFFFFFFFF хүртэл.'; }
+  S.count = v; S.revealed = false; render(false);
+}
+function setAndroid(n) {
+  S.android = n; S.revealed = false;
+  $('v4').setAttribute('aria-pressed', n === 4); $('v5').setAttribute('aria-pressed', n === 5);
+  render(false);
+}
+$('inc').onclick = () => setCount(S.count + 1n);
+$('dec').onclick = () => setCount(S.count - 1n);
+$('cInput').addEventListener('change', e => {
+  const t = e.target.value.trim().replace(/\s/g, '');
+  if (!t) { e.target.value = hex(S.count); return; }
+  try { setCount(BigInt(t)); } catch { $('msg').textContent = 'Тоо уншигдсангүй: 0x1F эсвэл 31 гэж бичнэ үү.'; e.target.value = hex(S.count); }
+});
+$('cInput').addEventListener('keydown', e => {
+  if (e.key === 'ArrowUp') { e.preventDefault(); setCount(S.count + 1n); e.target.value = hex(S.count); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); setCount(S.count - 1n); e.target.value = hex(S.count); }
+  if (e.key === 'Enter') e.target.blur();
+});
+$('presets').addEventListener('change', e => { if (e.target.value) setCount(BigInt(e.target.value)); e.target.blur(); });
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail > 0) b.blur(); });
+$('v4').onclick = () => setAndroid(4);
+$('v5').onclick = () => setAndroid(5);
+$('hjSwap').onclick = () => { S.hj = 'swap'; render(false); };
+$('hjAtk').onclick = () => { S.hj = 'atk'; render(false); };
+$('replay').onclick = () => { forceAnim = true; render(true); forceAnim = false; };
+$('shiftBtn').onclick = animateShift;
+
+function measureBar() { const h = $('bar').offsetHeight; if (h) document.documentElement.style.setProperty('--barH', h + 'px'); }
+new ResizeObserver(measureBar).observe($('bar'));
+let rsT = 0;
+const rerender = () => { clearTimeout(rsT); rsT = setTimeout(() => { measureBar(); if (!$('lab').hidden) render(false); }, 150); };
+addEventListener('resize', rerender);
+document.fonts && document.fonts.ready.then(rerender);
+
+const phone = $('phone');
+const mountPhone = slot => $(slot).appendChild(phone);
+mountPhone('phoneSlotIntro');
+setLog([['', 'түгжээтэй дэлгэц']]);
+
+function showLab(on) {
+  $('introText').hidden = on; $('lab').hidden = !on;
+  mountPhone(on ? 'phoneSlotLab' : 'phoneSlotIntro');
+  if (on) { measureBar(); S.step = 1; prevHeap = ''; render(false); window.scrollTo(0, 0); }
+}
+$('send').onclick = () => {
+  const btn = $('send'); if (btn.disabled) return; btn.disabled = true;
+  const bub = $('bubble'); bub.classList.remove('fly'); void bub.offsetWidth; bub.classList.add('fly');
+  setLog([['', 'MMS ирлээ · мэдэгдэл үүсэж байна']]);
+  setTimeout(() => { showLab(true); btn.disabled = false; }, reduced() ? 0 : 900);
+};
+$('reset').onclick = () => {
+  clearTimers(); clearBitTimers(); S.count = 0x40000001n; S.hj = 'swap'; S.revealed = false; $('msg').textContent = '';
+  setAndroid(4); $('screen').classList.remove('dead'); $('notif').textContent = 'мэдэгдэл алга'; $('notif').classList.remove('on');
+  setLog([['', 'түгжээтэй дэлгэц']]); showLab(false); window.scrollTo(0, 0);
+};
+
+const tabScroll = { sim: 0, tl: 0 };
+let curTab = 'sim';
+function showTab(t, focus = false) {
+  if (t === curTab) return;
+  tabScroll[curTab] = scrollY;
+  const sim = t === 'sim';
+  programmatic = true; clearTimeout(progTimer); progTimer = setTimeout(endProgrammatic, 300);
+  $('view-sim').hidden = !sim; $('view-tl').hidden = sim;
+  $('tab-sim').setAttribute('aria-selected', sim); $('tab-tl').setAttribute('aria-selected', !sim);
+  $('tab-sim').tabIndex = sim ? 0 : -1; $('tab-tl').tabIndex = sim ? -1 : 0;
+  curTab = t;
+  if (focus) $(sim ? 'tab-sim' : 'tab-tl').focus();
+  window.scrollTo(0, tabScroll[t]);
+}
+$('tab-sim').onclick = () => showTab('sim');
+$('tab-tl').onclick = () => showTab('tl');
+document.querySelectorAll('[role="tab"]').forEach(tb => tb.addEventListener('keydown', e => {
+  if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); showTab(curTab === 'sim' ? 'tl' : 'sim', true); }
+}));
+
+function toggleProj() {
+  document.documentElement.classList.toggle('proj');
+  measureBar(); if (!$('lab').hidden) { render(false); scrollToStep(S.step); }
+}
+
+// Presenter: e.code тул Кирилл keyboard layout дээр ч ажиллана
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t.matches('input, select')) {
+    if (e.code === 'PageDown' || e.code === 'PageUp' || (t.tagName === 'SELECT' && /^(Digit|Numpad|KeyT|KeyP)/.test(e.code))) t.blur(); else return;
+  }
+  if (e.code === 'KeyT') { showTab(curTab === 'sim' ? 'tl' : 'sim'); return; }
+  if (e.code === 'KeyP') { toggleProj(); return; }
+  const simOn = !$('view-sim').hidden, labOn = !$('lab').hidden;
+  if (!simOn || t.getAttribute('role') === 'tab') return;
+  if (t.classList.contains('card') && (e.code === 'Space' || e.code === 'Enter')) return;
+  const dg = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+  if (dg && labOn) { e.preventDefault(); scrollToStep(+dg[2]); return; }
+  if (labOn && (e.code === 'Home' || e.code === 'End')) { e.preventDefault(); scrollToStep(e.code === 'Home' ? 1 : NSTEPS); return; }
+  const fwd = e.code === 'PageDown' || (e.code === 'Space' && t.tagName !== 'BUTTON') || (e.code === 'ArrowRight' && labOn);
+  const back = e.code === 'PageUp' || (e.code === 'ArrowLeft' && labOn);
+  if (fwd) { e.preventDefault(); labOn ? scrollToStep(S.step + 1) : $('send').click(); }
+  else if (labOn && back) { e.preventDefault(); scrollToStep(S.step - 1); }
+});
+
+const EVENTS = [
+  ['2014.07.28', 'Буруу засвар commit хийгдсэн', '"SampleTable: check integer overflow during table alloc" commit stts-д uint64_t allocSize шалгалт нэмсэн; энэ нь Lollipop (5.0)-д орсон. Үржвэр 32 битээр бодогдсоор байсан тул шалгалт ажиллаагүй. Android 4.x-д энэ шалгалт огт ороогүй.', 'Drake, Black Hat 2015', true],
+  ['2015.04', 'Drake алдаа ба patch илгээсэн', 'Joshua Drake (Zimperium) MP4 задлагчаас олсон алдаануудаа patch-ийн хамт Google-д илгээсэн. Google тэдгээрийг дотоод branch-даа хурдан авсан; 5-р сарын эхээр хоёр дахь багц.', 'Drake, Black Hat 2015; AOSP commit c24607c'],
+  ['2015.06.25', 'Partner-уудад мэдэгдсэн', 'Google засварыг төхөөрөмж үйлдвэрлэгч partner-уудад энэ өдөр буюу түүнээс өмнө хүргэсэн.', 'AOSP bulletin 2015-08'],
+  ['2015.07.27', 'Zimperium олон нийтэд зарласан', 'Zimperium "Stagefright" нэрээр нийтэлж, нэг MMS-ээр, хэрэглэгч юу ч дарахгүйгээр халдах боломжтойг тайлбарласан.', 'Zimperium blog', true],
+  ['2015.08.05', 'Black Hat USA илтгэл', 'Drake алдаануудын техникийн дэлгэрэнгүй, хамгаалалтын хүснэгтээ танилцуулсан: ASLR л цорын ганц бодит саад байсан.', 'Black Hat USA 2015'],
+  ['2015.08', 'Сар бүрийн security bulletin эхэлсэн', 'Google сар бүр аюулгүй байдлын шинэчлэл гаргаж эхэлсэн. Hangouts, Messenger MMS-ийн медиаг автоматаар боловсруулахаа зогсоосон. 08.13-нд bulletin нийтлэгдсэн.', 'AOSP bulletin 2015-08; Google 2015 report'],
+  ['2015.09', 'Exploit-ууд нийтлэгдсэн', 'Zimperium stsc (#1) алдааны exploit-оо нийтэлсэн (Nexus, Android 4.0.4). Project Zero өөр алдаа CVE-2015-3864 (tx3g)-ийн exploit-ийг Android 5.x дээр browser-оор тайлбарласан: mediaserver унахад init дахин эхлүүлдэг тул libc-ийн 8 битийн ASLR-ийг давтан оролдож, Nexus 5 дээр 4096 оролдлогоос 15 удаа амжилттай болсон.', 'Zimperium; Project Zero', true],
+  ['2015.10.01', 'Stagefright 2.0', 'MP3/MP4 metadata-аар өдөөгддөг хоёр шинэ алдаа: libutils (CVE-2015-6602) ба libstagefright.', 'Zimperium'],
+  ['2016.03', 'NorthBit "Metaphor"', 'ASLR-ийг мэдээлэл алдагдуулах (info leak) аргаар тойрч, хэд хэдэн загвар дээр ажилладаг exploit үзүүлсэн.', 'NorthBit, exploit-db 39527'],
+  ['2016.05.05', 'Media stack-ийг бэхжүүлсэн', 'Google mediaserver-ийг эрх багатай жижиг процессуудад хувааж, integer overflow sanitizer асаасан (Android 7.0).', 'Android Developers Blog'],
+];
+$('events').innerHTML = EVENTS.map(([w, t, d, s, red]) =>
+  `<div class="ev${red ? ' red' : ''}"><div class="when">${w}</div><div class="rail"></div><details><summary>${t}</summary><p>${d}</p><span class="src">${s}</span></details></div>`).join('');
+</script>
+</body>
+</html>

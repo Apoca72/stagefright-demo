@@ -1,16 +1,16 @@
 /*
  * Stagefright (CVE-2015-1538) бүхэл тооны overflow-ийн хялбаршуулсан демо.
  *
- * libStagefright дэх SampleTable::setSampleToChunkParams функц MP4 файлаас
- * entry-ийн тоог (count) уншаад, count * sizeof(entry) хэмжээтэй буфер
+ * libStagefright дэх SampleTable::setTimeToSampleParams функц stts атомаас
+ * entry-ийн тоог (count) уншаад, count * 2 * sizeof(uint32_t) хэмжээтэй буфер
  * хуваарилдаг байв. 32 бит size_t дээр энэ үржвэр wrap хийж, буфер хэт бага
  * хуваарилагдана. Дараа нь count удаа бичихэд heap overflow үүснэ.
+ * (Жинхэнэ stts loop нь буфер дээр байрандаа ntohl хийдэг тул халдагчийн байт
+ * бичигддэггүй, зөвхөн crash; халдагчийн байтаар дарах нь stsc/tx3g алдаанд.)
  *
  * Жинхэнэ алдаа 32 бит Android дээр 32 бит size_t-ийн улмаас гарсан. Энэ демо
  * 64 бит host дээр ажиллаж байгаа тул арифметикийг uint32_t-ээр ТОДОРХОЙ
- * хийж, 32 бит truncation-ийг давтаж байна (жинхэнэ код size_t ашигласан).
- *
- * Орчуулга: comment нь Монгол, identifier нь English (курсын дүрэм).
+ * хийж, 32 бит truncation-ийг давтаж байна. Host: x86-64 LP64 little-endian.
  */
 
 #include <stdio.h>
@@ -58,8 +58,8 @@ int main(void)
      *    entry-г бичих үед л heap-ийн хил давна -> heap-buffer-overflow.
      *    valgrind memcheck эндээс алдааг барина. */
     for (uint32_t i = 0; i < count; i++) {
-        /* i дэх entry-ийн эхлэл: i * entry. 32 бит дээр энэ ч бас wrap
-         *    хийх ч, эхний хэдэн бичилт шууд хил давна. */
+        /* offset-ийг 64 битээр бодно; 2 дахь бичилтээс хил давна.
+         * (stts-д жинхэнэ нь байрандаа ntohl, энд 0x41 — санаатай UB.) */
         memset(buf + (uint64_t)i * entry, 0x41, entry);   /* 'A' * entry */
         if (i < 4) {
             printf("entry %u-г offset %llu-д бичлээ\n",
