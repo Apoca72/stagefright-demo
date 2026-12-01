@@ -81,4 +81,8 @@ entry 0-г offset 0-д бичлээ
 - `overflow-chain.mp4` — халдлагын гинжин хэлхээний ерөнхий animation (MMS → RCE). Анхаар: stts зам өөрөө зөвхөн crash хийдэг; нийтлэгдсэн RCE нь stsc (Android 4.0.4) ба tx3g (CVE-2015-3864) алдаагаар хийгдсэн
 - `index.html` — интерактив тайлбар хуудас (GitHub Pages)
 - `stagefright-sim.html` — stts алхам алхмаар симуляц (4.x / 5.x, stts vs tx3g)
-- `stagefright-poster.png` — нэг хуудасны хураангуй
+- `stagefright-poster.png` — нэг хуудасны failure-chain poster
+- `slides/` — илтгэлийн click-step слайд (14 слайд, 37 алхам) ба PDF нөөц; ажиллуулах заавар `slides/README.md`-д
+- `docs/csp-incident-stagefright.docx` — тайлан (8 хуудас, 8 асуулт дарааллаар)
+- `docs/csp-incident-stagefright-summary.docx` — нэг хуудасны хураангуй (docx)
+- Интерактив симуляц онлайнаар: https://claude.ai/artifact/GRwKkcSYuuLghsWJFH65fX
