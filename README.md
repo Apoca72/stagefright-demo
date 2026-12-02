@@ -85,4 +85,4 @@ entry 0-г offset 0-д бичлээ
 - `slides/` — илтгэлийн click-step слайд (14 слайд, 37 алхам) ба PDF нөөц; ажиллуулах заавар `slides/README.md`-д
 - `docs/csp-incident-stagefright.docx` — тайлан (8 хуудас, 8 асуулт дарааллаар)
 - `docs/csp-incident-stagefright-summary.docx` — нэг хуудасны хураангуй (docx)
-- Интерактив симуляц онлайнаар: https://claude.ai/artifact/GRwKkcSYuuLghsWJFH65fX
+- Интерактив симуляц онлайнаар: https://apoca72.github.io/stagefright-demo/stagefright-sim.html
