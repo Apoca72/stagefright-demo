@@ -3,7 +3,13 @@
 ICSI251 нэмэлт онооны даалгавар. Багийн демо (заавал, 2 хүн).
 С.Тэмүүлэн (22B1NUM6637) · Э.Хангарьд (22B1NUM4730)
 
-Интерактив симуляц: https://apoca72.github.io/stagefright-demo/sim/ · тайлбар хуудас: https://apoca72.github.io/stagefright-demo/
+## Онлайн холбоос
+
+- Тайлан (PDF): https://apoca72.github.io/stagefright-demo/docs/csp-incident-stagefright.pdf
+- Нэг хуудас хураангуй (poster): https://apoca72.github.io/stagefright-demo/stagefright-poster.png
+- Илтгэлийн слайд: https://apoca72.github.io/stagefright-demo/slides/deck.html
+- Интерактив симуляц: https://apoca72.github.io/stagefright-demo/sim/
+- Тайлбар хуудас: https://apoca72.github.io/stagefright-demo/
 
 ## Юу харуулж байна вэ
 
@@ -78,8 +84,7 @@ entry 0-г offset 0-д бичлээ
 - `demo-output.txt` — серверээс авсан гүйлтийн бодит гаралт
 - `slides/demo-overflow.mp4` — терминал гүйлтийн бичлэг, Windows Terminal загвар (зогсоох боломжтой video)
 - `index.html` — интерактив тайлбар хуудас (GitHub Pages)
-- `sim/index.html` — stts алхам алхмаар симуляц
+- `sim/index.html` — stts алхам алхмаар симуляц (4.x / 5.x, stts vs tx3g)
 - `stagefright-poster.png` — нэг хуудас хураангуй (failure-chain poster)
 - `slides/` — илтгэлийн click-step слайд (14 слайд, 37 алхам) ба PDF нөөц; ажиллуулах заавар `slides/README.md`-д
 - `docs/csp-incident-stagefright.pdf` — тайлан (8 хуудас, 8 асуулт дарааллаар)
-- Интерактив симуляц (stts алхам алхмаар, 4.x / 5.x, stts vs tx3g): https://apoca72.github.io/stagefright-demo/sim/

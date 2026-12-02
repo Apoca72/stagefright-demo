@@ -4,6 +4,7 @@
 
 ## Ажиллуулах
 
+- Онлайн: https://apoca72.github.io/stagefright-demo/slides/deck.html (суулгах зүйлгүй).
 - Windows: `present.bat`-ийг давхар дар (Python хэрэгтэй). Локал server асаад browser нээгдэнэ.
 - Linux / macOS: энэ хавтсанд `python3 -m http.server 8766 --bind 127.0.0.1`, дараа нь `http://127.0.0.1:8766/deck.html#1`.
 - `file://`-ээр шууд нээвэл ажиллахгүй — заавал server-ээр.
