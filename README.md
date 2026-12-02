@@ -3,7 +3,7 @@
 ICSI251 нэмэлт онооны даалгавар. Багийн демо (заавал, 2 хүн).
 С.Тэмүүлэн (22B1NUM6637) · Э.Хангарьд (22B1NUM4730)
 
-Интерактив симуляц: https://claude.ai/artifact/GRwKkcSYuuLghsWJFH65fX · тайлбар хуудас: https://apoca72.github.io/stagefright-demo/
+Интерактив симуляц: https://apoca72.github.io/stagefright-demo/sim/ · тайлбар хуудас: https://apoca72.github.io/stagefright-demo/
 
 ## Юу харуулж байна вэ
 
@@ -78,8 +78,9 @@ entry 0-г offset 0-д бичлээ
 - `demo-output.txt` — серверээс авсан гүйлтийн бодит гаралт
 - `slides/demo-overflow.mp4` — терминал гүйлтийн бичлэг, Windows Terminal загвар (зогсоох боломжтой video)
 - `index.html` — интерактив тайлбар хуудас (GitHub Pages)
+- `sim/index.html` — stts алхам алхмаар симуляц
 - `stagefright-poster.png` — нэг хуудасны failure-chain poster
 - `slides/` — илтгэлийн click-step слайд (14 слайд, 37 алхам) ба PDF нөөц; ажиллуулах заавар `slides/README.md`-д
 - `docs/csp-incident-stagefright.docx` — тайлан (8 хуудас, 8 асуулт дарааллаар)
 - `docs/csp-incident-stagefright-summary.docx` — нэг хуудасны хураангуй (docx)
-- Интерактив симуляц (stts алхам алхмаар, 4.x / 5.x, stts vs tx3g): https://claude.ai/artifact/GRwKkcSYuuLghsWJFH65fX
+- Интерактив симуляц (stts алхам алхмаар, 4.x / 5.x, stts vs tx3g): https://apoca72.github.io/stagefright-demo/sim/
