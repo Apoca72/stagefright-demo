@@ -79,8 +79,7 @@ entry 0-г offset 0-д бичлээ
 - `slides/demo-overflow.mp4` — терминал гүйлтийн бичлэг, Windows Terminal загвар (зогсоох боломжтой video)
 - `index.html` — интерактив тайлбар хуудас (GitHub Pages)
 - `sim/index.html` — stts алхам алхмаар симуляц
-- `stagefright-poster.png` — нэг хуудасны failure-chain poster
+- `stagefright-poster.png` — нэг хуудас хураангуй (failure-chain poster)
 - `slides/` — илтгэлийн click-step слайд (14 слайд, 37 алхам) ба PDF нөөц; ажиллуулах заавар `slides/README.md`-д
-- `docs/csp-incident-stagefright.docx` — тайлан (8 хуудас, 8 асуулт дарааллаар)
-- `docs/csp-incident-stagefright-summary.docx` — нэг хуудасны хураангуй (docx)
+- `docs/csp-incident-stagefright.pdf` — тайлан (8 хуудас, 8 асуулт дарааллаар)
 - Интерактив симуляц (stts алхам алхмаар, 4.x / 5.x, stts vs tx3g): https://apoca72.github.io/stagefright-demo/sim/
